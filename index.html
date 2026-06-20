@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>الباك رومز - The Backrooms</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;700;900&family=Creepster&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Noto Sans Arabic', sans-serif;
+            background: #000;
+            color: #e0e0e0;
+            overflow: hidden;
+            cursor: none;
+        }
+
+        #game-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #ui-layer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .hud {
+            position: absolute;
+            padding: 20px;
+            font-size: 18px;
+            text-shadow: 0 0 10px rgba(255,255,255,0.5);
+        }
+
+        #level-display {
+            top: 20px;
+            right: 20px;
+            font-size: 24px;
+            font-weight: 900;
+            color: #ff6b35;
+        }
+
+        #health-display {
+            top: 20px;
+            left: 20px;
+            font-size: 20px;
+        }
+
+        #sanity-display {
+            top: 60px;
+            left: 20px;
+            font-size: 20px;
+            color: #9b59b6;
+        }
+
+        #inventory {
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+        }
+
+        .inventory-item {
+            width: 60px;
+            height: 60px;
+            border: 2px solid #444;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            background: rgba(0,0,0,0.7);
+            transition: all 0.3s;
+        }
+
+        .inventory-item.active {
+            border-color: #ff6b35;
+            box-shadow: 0 0 15px rgba(255,107,53,0.5);
+        }
+
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255,255,255,0.8);
+            border-radius: 50%;
+        }
+
+        #crosshair::before,
+        #crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(255,255,255,0.8);
+        }
+
+        #crosshair::before {
+            width: 2px;
+            height: 10px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        #crosshair::after {
+            width: 10px;
+            height: 2px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        #menu-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            pointer-events: all;
+        }
+
+        .menu-title {
+            font-family: 'Creepster', cursive;
+            font-size: 80px;
+            color: #ff6b35;
+            text-shadow: 0 0 30px rgba(255,107,53,0.8);
+            margin-bottom: 10px;
+            animation: flicker 3s infinite;
+        }
+
+        .menu-subtitle {
+            font-size: 24px;
+            color: #888;
+            margin-bottom: 50px;
+        }
+
+        .menu-btn {
+            background: transparent;
+            border: 2px solid #ff6b35;
+            color: #ff6b35;
+            padding: 15px 50px;
+            font-size: 24px;
+            font-family: 'Noto Sans Arabic', sans-serif;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s;
+            border-radius: 5px;
+        }
+
+        .menu-btn:hover {
+            background: #ff6b35;
+            color: #000;
+            box-shadow: 0 0 30px rgba(255,107,53,0.6);
+        }
+
+        .level-info {
+            position: absolute;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            background: rgba(0,0,0,0.8);
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #444;
+            max-width: 600px;
+            display: none;
+        }
+
+        .level-info.show {
+            display: block;
+            animation: slideUp 0.5s ease;
+        }
+
+        @keyframes flicker {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+            75% { opacity: 0.9; }
+        }
+
+        @keyframes slideUp {
+            from { transform: translateX(-50%) translateY(50px); opacity: 0; }
+            to { transform: translateX(-50%) translateY(0); opacity: 1; }
+        }
+
+        #death-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            pointer-events: all;
+        }
+
+        .death-text {
+            font-family: 'Creepster', cursive;
+            font-size: 100px;
+            color: #c0392b;
+            animation: shake 0.5s infinite;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        #vignette {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, transparent 60%, rgba(0,0,0,0.8) 100%);
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        #noise {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0.05;
+            pointer-events: none;
+            z-index: 51;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+        }
+
+        .achievement {
+            position: fixed;
+            top: 100px;
+            right: -300px;
+            background: rgba(0,0,0,0.9);
+            border: 2px solid #ffd700;
+            padding: 15px 25px;
+            border-radius: 10px;
+            z-index: 300;
+            transition: right 0.5s ease;
+        }
+
+        .achievement.show {
+            right: 20px;
+        }
+
+        .achievement-icon {
+            font-size: 30px;
+            margin-left: 10px;
+        }
+
+        #minimap {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 150px;
+            height: 150px;
+            background: rgba(0,0,0,0.8);
+            border: 2px solid #444;
+            border-radius: 50%;
+        }
+
+        #loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 5000;
+            flex-direction: column;
+        }
+
+        .loading-bar {
+            width: 300px;
+            height: 4px;
+            background: #333;
+            border-radius: 2px;
+            margin-top: 20px;
+            overflow: hidden;
+        }
+
+        .loading-progress {
+            height: 100%;
+            background: #ff6b35;
+            width: 0%;
+            transition: width 0.3s;
+        }
+
+        .controls-hint {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            font-size: 14px;
+            color: #666;
+            background: rgba(0,0,0,0.7);
+            padding: 10px;
+            border-radius: 5px;
+        }
+
+        .entity-warning {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 48px;
+            color: #c0392b;
+            text-shadow: 0 0 20px rgba(192,57,43,0.8);
+            display: none;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -50%) scale(1.1); }
+        }
+    </style>
+<base target="_blank">
+</head>
+<body>
+    <div id="loading">
+        <div style="font-size: 24px; color: #ff6b35;">جاري تحميل الباك رومز...</div>
+        <div class="loading-bar"><div class="loading-progress" id="load-progress"></div></div>
+    </div>
+
+    <div id="menu-screen">
+        <div class="menu-title">The Backrooms</div>
+        <div class="menu-subtitle">الباك رومز - إذا لم تكن في المستوى الصحيح، فأنت في المستوى الخطأ</div>
+        <button class="menu-btn" onclick="startGame()">ابدأ اللعبة</button>
+        <button class="menu-btn" onclick="showLevels()">المستويات</button>
+        <button class="menu-btn" onclick="showSettings()">الإعدادات</button>
+    </div>
+
+    <div id="game-container"></div>
+
+    <div id="ui-layer">
+        <div id="vignette"></div>
+        <div id="noise"></div>
+        <div id="crosshair"></div>
+
+        <div class="hud" id="level-display">المستوى 0 - البداية</div>
+        <div class="hud" id="health-display">❤️ 100</div>
+        <div class="hud" id="sanity-display">🧠 100</div>
+
+        <div class="hud" id="inventory">
+            <div class="inventory-item active" id="slot-0">🔦</div>
+            <div class="inventory-item" id="slot-1">📻</div>
+            <div class="inventory-item" id="slot-2">🍞</div>
+            <div class="inventory-item" id="slot-3">💧</div>
+        </div>
+
+        <div class="level-info" id="level-info">
+            <h2 id="level-name">المستوى 0</h2>
+            <p id="level-desc">المستوى الصفر - ممرات لا نهائية من السجاد الأصفر والورق المعلق</p>
+        </div>
+
+        <div class="controls-hint">
+            WASD - الحركة | F - الكشاف | E - تفاعل | Shift - ركض
+        </div>
+
+        <div class="entity-warning" id="entity-warning">⚠️ كائن قريب!</div>
+
+        <div id="minimap">
+            <canvas id="minimap-canvas" width="150" height="150"></canvas>
+        </div>
+    </div>
+
+    <div id="death-screen">
+        <div class="death-text">لقد مات!</div>
+        <div style="font-size: 24px; margin: 20px;">لقد فقدت عقلك في الباك رومز</div>
+        <button class="menu-btn" onclick="restartGame()">إعادة المحاولة</button>
+        <button class="menu-btn" onclick="backToMenu()">القائمة الرئيسية</button>
+    </div>
+
+    <div class="achievement" id="achievement">
+        <span class="achievement-icon">🏆</span>
+        <span id="achievement-text">إنجاز جديد!</span>
+    </div>
+
+    <script>
+        // Game State
+        let gameState = {
+            level: 0,
+            health: 100,
+            sanity: 100,
+            inventory: ['flashlight', 'radio', 'almond_water', 'food'],
+            activeSlot: 0,
+            position: { x: 0, y: 1.7, z: 0 },
+            rotation: { x: 0, y: 0 },
+            isRunning: false,
+            flashlight: false,
+            foundItems: [],
+            achievements: [],
+            entities: [],
+            mapData: [],
+            levelTime: 0
+        };
+
+        // Level Data
+        const levels = [
+            {
+                name: "المستوى 0 - المكتب المغلق",
+                desc: "ممرات لا نهائية من السجاد الأصفر والورق المعلق. رائحة العفن الفائح. الإضاءة الصفراء الزائدة.",
+                color: 0xf4d03f,
+                ceiling: 0xffffff,
+                wall: 0xe8d5b7,
+                carpet: 0xd4a843,
+                entities: ['bacteria'],
+                items: ['almond_water', 'flashlight_battery'],
+                size: 20
+            },
+            {
+                name: "المستوى 1 - مستودع الإضاءة",
+                desc: "مستودع ضخم مع إضاءة خافتة. أنابيب مائية على السقف. خطر التسرب.",
+                color: 0x2c3e50,
+                ceiling: 0x34495e,
+                wall: 0x7f8c8d,
+                carpet: 0x95a5a6,
+                entities: ['smiler', 'hounds'],
+                items: ['radio', 'medkit'],
+                size: 25
+            },
+            {
+                name: "المستوى 2 - أنفاق المؤسسة",
+                desc: "أنفاق ضيقة مع أنابيب حمراء. صوت المياه الجارية. درجة حرارة مرتفعة.",
+                color: 0xe74c3c,
+                ceiling: 0xc0392b,
+                wall: 0xa93226,
+                carpet: 0x922b21,
+                entities: ['faceling', 'bacteria'],
+                items: ['almond_water', 'energy_bar'],
+                size: 30
+            },
+            {
+                name: "المستوى 3 - المكاتب الإلكترونية",
+                desc: "مكاتب قديمة مع أجهزة كمبيوتر من التسعينيات. إضاءة زرقاء خافتة.",
+                color: 0x3498db,
+                ceiling: 0x2980b9,
+                wall: 0x2471a3,
+                carpet: 0x1a5276,
+                entities: ['smiler', 'faceling'],
+                items: ['computer_disk', 'almond_water'],
+                size: 22
+            },
+            {
+                name: "المستوى 4 - الفندق المهجور",
+                desc: "فندق فاخر مهجور. سجاد أحمر. مرايا مكسورة. صمت مطبق.",
+                color: 0x8e44ad,
+                ceiling: 0x7d3c98,
+                wall: 0x6c3483,
+                carpet: 0x5b2c6f,
+                entities: ['hounds', 'bacteria', 'smiler'],
+                items: ['room_key', 'medkit', 'food'],
+                size: 28
+            },
+            {
+                name: "المستوى 5 - المدرسة المسكونة",
+                desc: "مدرسة قديمة مع طاولات خشبية. سبورة مكتوب عليها 'لا تغادر'. أجراس مدرسية.",
+                color: 0x27ae60,
+                ceiling: 0x229954,
+                wall: 0x1e8449,
+                carpet: 0x196f3d,
+                entities: ['faceling', 'hounds'],
+                items: ['notebook', 'almond_water', 'pencil'],
+                size: 26
+            },
+            {
+                name: "المستوى 6 - الظلام المطلق",
+                desc: "ظلام تام. لا ضوء. لا صوت. فقط خوفك. الكشاف ضروري هنا.",
+                color: 0x000000,
+                ceiling: 0x000000,
+                wall: 0x111111,
+                carpet: 0x000000,
+                entities: ['smiler', 'bacteria', 'hounds', 'faceling'],
+                items: ['night_vision', 'almond_water', 'flashlight_battery'],
+                size: 35
+            },
+            {
+                name: "المستوى 7 - المحيط اللانهائي",
+                desc: "مياه عميقة تحت الأرض. صدى الأمواج. خطر الغرق. جزر صغيرة.",
+                color: 0x1abc9c,
+                ceiling: 0x16a085,
+                wall: 0x117a65,
+                carpet: 0x0e6655,
+                entities: ['bacteria'],
+                items: ['raft', 'almond_water', 'fishing_rod'],
+                size: 40
+            },
+            {
+                name: "المستوى 8 - كهوف الجير",
+                desc: "كهوف ضخمة مع تكوينات صخرية. نقاط عميقة. صدى الأصوات.",
+                color: 0xd35400,
+                ceiling: 0xba4a00,
+                wall: 0xa04000,
+                carpet: 0x873600,
+                entities: ['hounds', 'bacteria'],
+                items: ['rope', 'pickaxe', 'almond_water'],
+                size: 32
+            },
+            {
+                name: "المستوى 9 - المدينة المهجورة",
+                desc: "مدينة شبح. شوارع فارغة. سيارات مهجورة. أضواء شارع وامضة.",
+                color: 0x2c3e50,
+                ceiling: 0x1a252f,
+                wall: 0x566573,
+                carpet: 0x85929e,
+                entities: ['smiler', 'faceling', 'hounds', 'bacteria'],
+                items: ['car_keys', 'map', 'almond_water', 'medkit'],
+                size: 45
+            },
+            {
+                name: "المستوى 10 - الحقل الذهبي",
+                desc: "حقول قمح لا نهائية. سماء صفراء. طاحونة هوائية في الأفق. هدوء مخيف.",
+                color: 0xf1c40f,
+                ceiling: 0xd4ac0d,
+                wall: 0xb7950b,
+                carpet: 0x9a7d0a,
+                entities: ['faceling'],
+                items: ['wheat', 'almond_water', 'compass'],
+                size: 50
+            }
+        ];
+
+        // Three.js Setup
+        let scene, camera, renderer, controls;
+        let walls = [], floor, ceiling;
+        let flashlight, ambientLight;
+        let entities = [];
+        let items = [];
+        let particles;
+        let clock = new THREE.Clock();
+        let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
+        let velocity = new THREE.Vector3();
+        let direction = new THREE.Vector3();
+        let raycaster = new THREE.Raycaster();
+
+        // Audio
+        let ambientSynth, footstepSynth, heartbeatSynth;
+        let audioInitialized = false;
+
+        function init() {
+            // Scene
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x000000, 0.02);
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 1.7, 0);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.getElementById('game-container').appendChild(renderer.domElement);
+
+            // Lighting
+            ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
+            scene.add(ambientLight);
+
+            // Flashlight
+            flashlight = new THREE.SpotLight(0xffffff, 1, 20, Math.PI / 4, 0.5, 1);
+            flashlight.position.set(0, 1.7, 0);
+            flashlight.target.position.set(0, 1.7, -1);
+            scene.add(flashlight);
+            scene.add(flashlight.target);
+            flashlight.visible = false;
+
+            // Particles
+            createParticles();
+
+            // Generate Level
+            generateLevel(0);
+
+            // Events
+            document.addEventListener('keydown', onKeyDown);
+            document.addEventListener('keyup', onKeyUp);
+            document.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('click', onMouseClick);
+            window.addEventListener('resize', onWindowResize);
+
+            // Lock pointer
+            renderer.domElement.addEventListener('click', () => {
+                if (gameState.health > 0) {
+                    renderer.domElement.requestPointerLock();
+                }
+            });
+
+            // Loading
+            let progress = 0;
+            const loadInterval = setInterval(() => {
+                progress += 5;
+                document.getElementById('load-progress').style.width = progress + '%';
+                if (progress >= 100) {
+                    clearInterval(loadInterval);
+                    document.getElementById('loading').style.display = 'none';
+                }
+            }, 100);
+        }
+
+        function createParticles() {
+            const particleCount = 1000;
+            const geometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(particleCount * 3);
+
+            for (let i = 0; i < particleCount * 3; i += 3) {
+                positions[i] = (Math.random() - 0.5) * 100;
+                positions[i + 1] = Math.random() * 10;
+                positions[i + 2] = (Math.random() - 0.5) * 100;
+            }
+
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+            const material = new THREE.PointsMaterial({
+                color: 0xffffff,
+                size: 0.05,
+                transparent: true,
+                opacity: 0.5
+            });
+
+            particles = new THREE.Points(geometry, material);
+            scene.add(particles);
+        }
+
+        function generateLevel(levelIndex) {
+            // Clear previous level
+            walls.forEach(w => scene.remove(w));
+            walls = [];
+            if (floor) scene.remove(floor);
+            if (ceiling) scene.remove(ceiling);
+            entities.forEach(e => scene.remove(e.mesh));
+            entities = [];
+            items.forEach(i => scene.remove(i.mesh));
+            items = [];
+
+            const level = levels[levelIndex];
+            const size = level.size;
+            const cellSize = 4;
+
+            // Generate maze
+            const maze = generateMaze(size, size);
+            gameState.mapData = maze;
+
+            // Materials
+            const wallMaterial = new THREE.MeshStandardMaterial({
+                color: level.wall,
+                roughness: 0.9,
+                metalness: 0.1
+            });
+
+            const floorMaterial = new THREE.MeshStandardMaterial({
+                color: level.carpet,
+                roughness: 1,
+                metalness: 0
+            });
+
+            const ceilingMaterial = new THREE.MeshStandardMaterial({
+                color: level.ceiling,
+                roughness: 0.8,
+                metalness: 0.1
+            });
+
+            // Create floor
+            const floorGeometry = new THREE.PlaneGeometry(size * cellSize, size * cellSize);
+            floor = new THREE.Mesh(floorGeometry, floorMaterial);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.set(size * cellSize / 2, 0, size * cellSize / 2);
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // Create ceiling
+            const ceilingGeometry = new THREE.PlaneGeometry(size * cellSize, size * cellSize);
+            ceiling = new THREE.Mesh(ceilingGeometry, ceilingMaterial);
+            ceiling.rotation.x = Math.PI / 2;
+            ceiling.position.set(size * cellSize / 2, 3, size * cellSize / 2);
+            scene.add(ceiling);
+
+            // Create walls
+            const wallGeometry = new THREE.BoxGeometry(cellSize, 3, cellSize);
+
+            for (let x = 0; x < size; x++) {
+                for (let z = 0; z < size; z++) {
+                    if (maze[x][z] === 1) {
+                        const wall = new THREE.Mesh(wallGeometry, wallMaterial);
+                        wall.position.set(x * cellSize + cellSize / 2, 1.5, z * cellSize + cellSize / 2);
+                        wall.castShadow = true;
+                        wall.receiveShadow = true;
+                        scene.add(wall);
+                        walls.push(wall);
+                    }
+                }
+            }
+
+            // Add entities
+            const entityCount = Math.floor(Math.random() * 3) + 1;
+            for (let i = 0; i < entityCount; i++) {
+                const entityType = level.entities[Math.floor(Math.random() * level.entities.length)];
+                let ex, ez;
+                do {
+                    ex = Math.floor(Math.random() * size);
+                    ez = Math.floor(Math.random() * size);
+                } while (maze[ex][ez] === 1 || (ex === 0 && ez === 0));
+
+                createEntity(entityType, ex * cellSize + cellSize / 2, ez * cellSize + cellSize / 2);
+            }
+
+            // Add items
+            const itemCount = Math.floor(Math.random() * 3) + 2;
+            for (let i = 0; i < itemCount; i++) {
+                const itemType = level.items[Math.floor(Math.random() * level.items.length)];
+                let ix, iz;
+                do {
+                    ix = Math.floor(Math.random() * size);
+                    iz = Math.floor(Math.random() * size);
+                } while (maze[ix][iz] === 1 || (ix === 0 && iz === 0));
+
+                createItem(itemType, ix * cellSize + cellSize / 2, iz * cellSize + cellSize / 2);
+            }
+
+            // Add lights
+            for (let i = 0; i < 5; i++) {
+                let lx, lz;
+                do {
+                    lx = Math.floor(Math.random() * size);
+                    lz = Math.floor(Math.random() * size);
+                } while (maze[lx][lz] === 1);
+
+                const light = new THREE.PointLight(level.color, 0.5, 10);
+                light.position.set(lx * cellSize + cellSize / 2, 2.5, lz * cellSize + cellSize / 2);
+                scene.add(light);
+            }
+
+            // Update UI
+            document.getElementById('level-display').textContent = level.name;
+            document.getElementById('level-name').textContent = level.name;
+            document.getElementById('level-desc').textContent = level.desc;
+            document.getElementById('level-info').classList.add('show');
+            setTimeout(() => {
+                document.getElementById('level-info').classList.remove('show');
+            }, 5000);
+
+            // Reset position
+            gameState.position = { x: 2, y: 1.7, z: 2 };
+            camera.position.set(2, 1.7, 2);
+
+            // Update fog
+            scene.fog.color.setHex(level.color);
+            scene.fog.density = 0.02 + (levelIndex * 0.005);
+        }
+
+        function generateMaze(width, height) {
+            const maze = Array(height).fill().map(() => Array(width).fill(1));
+            const stack = [];
+            const startX = 1;
+            const startY = 1;
+            maze[startY][startX] = 0;
+            stack.push({ x: startX, y: startY });
+
+            while (stack.length > 0) {
+                const current = stack[stack.length - 1];
+                const neighbors = [];
+
+                const directions = [
+                    { x: 0, y: -2 },
+                    { x: 2, y: 0 },
+                    { x: 0, y: 2 },
+                    { x: -2, y: 0 }
+                ];
+
+                for (const dir of directions) {
+                    const nx = current.x + dir.x;
+                    const ny = current.y + dir.y;
+
+                    if (nx > 0 && nx < width - 1 && ny > 0 && ny < height - 1 && maze[ny][nx] === 1) {
+                        neighbors.push({ x: nx, y: ny, dx: dir.x / 2, dy: dir.y / 2 });
+                    }
+                }
+
+                if (neighbors.length > 0) {
+                    const next = neighbors[Math.floor(Math.random() * neighbors.length)];
+                    maze[next.y][next.x] = 0;
+                    maze[current.y + next.dy][current.x + next.dx] = 0;
+                    stack.push({ x: next.x, y: next.y });
+                } else {
+                    stack.pop();
+                }
+            }
+
+            // Add some random openings
+            for (let i = 0; i < width * height / 10; i++) {
+                const x = Math.floor(Math.random() * (width - 2)) + 1;
+                const y = Math.floor(Math.random() * (height - 2)) + 1;
+                maze[y][x] = 0;
+            }
+
+            return maze;
+        }
+
+        function createEntity(type, x, z) {
+            let geometry, material, mesh;
+
+            switch (type) {
+                case 'bacteria':
+                    geometry = new THREE.SphereGeometry(0.5, 16, 16);
+                    material = new THREE.MeshStandardMaterial({
+                        color: 0x2ecc71,
+                        emissive: 0x27ae60,
+                        emissiveIntensity: 0.5,
+                        transparent: true,
+                        opacity: 0.8
+                    });
+                    break;
+                case 'smiler':
+                    geometry = new THREE.ConeGeometry(0.5, 1, 4);
+                    material = new THREE.MeshStandardMaterial({
+                        color: 0x000000,
+                        emissive: 0xffffff,
+                        emissiveIntensity: 2
+                    });
+                    break;
+                case 'hounds':
+                    geometry = new THREE.BoxGeometry(0.8, 0.6, 1.2);
+                    material = new THREE.MeshStandardMaterial({
+                        color: 0x8e44ad,
+                        emissive: 0x9b59b6,
+                        emissiveIntensity: 0.3
+                    });
+                    break;
+                case 'faceling':
+                    geometry = new THREE.CylinderGeometry(0.3, 0.3, 1.8, 8);
+                    material = new THREE.MeshStandardMaterial({
+                        color: 0xf5f5f5,
+                        emissive: 0xffffff,
+                        emissiveIntensity: 0.2
+                    });
+                    break;
+                default:
+                    geometry = new THREE.SphereGeometry(0.3, 8, 8);
+                    material = new THREE.MeshStandardMaterial({ color: 0xff0000 });
+            }
+
+            mesh = new THREE.Mesh(geometry, material);
+            mesh.position.set(x, 1, z);
+            mesh.castShadow = true;
+            scene.add(mesh);
+
+            entities.push({
+                mesh: mesh,
+                type: type,
+                x: x,
+                z: z,
+                speed: 0.5 + Math.random() * 0.5,
+                active: true
+            });
+        }
+
+        function createItem(type, x, z) {
+            let geometry, material, emoji;
+
+            switch (type) {
+                case 'almond_water':
+                    geometry = new THREE.CylinderGeometry(0.1, 0.1, 0.3, 8);
+                    material = new THREE.MeshStandardMaterial({ color: 0x3498db, transparent: true, opacity: 0.8 });
+                    emoji = '💧';
+                    break;
+                case 'flashlight_battery':
+                    geometry = new THREE.BoxGeometry(0.2, 0.1, 0.1);
+                    material = new THREE.MeshStandardMaterial({ color: 0xf1c40f });
+                    emoji = '🔋';
+                    break;
+                case 'medkit':
+                    geometry = new THREE.BoxGeometry(0.3, 0.2, 0.2);
+                    material = new THREE.MeshStandardMaterial({ color: 0xe74c3c });
+                    emoji = '💊';
+                    break;
+                case 'food':
+                    geometry = new THREE.BoxGeometry(0.2, 0.1, 0.2);
+                    material = new THREE.MeshStandardMaterial({ color: 0xe67e22 });
+                    emoji = '🍞';
+                    break;
+                default:
+                    geometry = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+                    material = new THREE.MeshStandardMaterial({ color: 0x95a5a6 });
+                    emoji = '📦';
+            }
+
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.position.set(x, 0.5, z);
+            mesh.rotation.y = Math.random() * Math.PI;
+            scene.add(mesh);
+
+            items.push({
+                mesh: mesh,
+                type: type,
+                x: x,
+                z: z,
+                emoji: emoji,
+                collected: false
+            });
+        }
+
+        function onKeyDown(event) {
+            switch (event.code) {
+                case 'ArrowUp':
+                case 'KeyW':
+                    moveForward = true;
+                    break;
+                case 'ArrowLeft':
+                case 'KeyA':
+                    moveLeft = true;
+                    break;
+                case 'ArrowDown':
+                case 'KeyS':
+                    moveBackward = true;
+                    break;
+                case 'ArrowRight':
+                case 'KeyD':
+                    moveRight = true;
+                    break;
+                case 'ShiftLeft':
+                case 'ShiftRight':
+                    gameState.isRunning = true;
+                    break;
+                case 'KeyF':
+                    toggleFlashlight();
+                    break;
+                case 'KeyE':
+                    interact();
+                    break;
+                case 'Digit1':
+                    selectSlot(0);
+                    break;
+                case 'Digit2':
+                    selectSlot(1);
+                    break;
+                case 'Digit3':
+                    selectSlot(2);
+                    break;
+                case 'Digit4':
+                    selectSlot(3);
+                    break;
+            }
+        }
+
+        function onKeyUp(event) {
+            switch (event.code) {
+                case 'ArrowUp':
+                case 'KeyW':
+                    moveForward = false;
+                    break;
+                case 'ArrowLeft':
+                case 'KeyA':
+                    moveLeft = false;
+                    break;
+                case 'ArrowDown':
+                case 'KeyS':
+                    moveBackward = false;
+                    break;
+                case 'ArrowRight':
+                case 'KeyD':
+                    moveRight = false;
+                    break;
+                case 'ShiftLeft':
+                case 'ShiftRight':
+                    gameState.isRunning = false;
+                    break;
+            }
+        }
+
+        function onMouseMove(event) {
+            if (document.pointerLockElement === renderer.domElement) {
+                const sensitivity = 0.002;
+                gameState.rotation.y -= event.movementX * sensitivity;
+                gameState.rotation.x -= event.movementY * sensitivity;
+                gameState.rotation.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, gameState.rotation.x));
+
+                camera.rotation.order = 'YXZ';
+                camera.rotation.y = gameState.rotation.y;
+                camera.rotation.x = gameState.rotation.x;
+            }
+        }
+
+        function onMouseClick() {
+            if (document.pointerLockElement !== renderer.domElement) {
+                renderer.domElement.requestPointerLock();
+            }
+        }
+
+        function toggleFlashlight() {
+            gameState.flashlight = !gameState.flashlight;
+            flashlight.visible = gameState.flashlight;
+
+            if (audioInitialized) {
+                const clickSynth = new Tone.MembraneSynth().toDestination();
+                clickSynth.triggerAttackRelease("C2", "32n");
+            }
+        }
+
+        function interact() {
+            // Check for nearby items
+            const interactDistance = 2;
+            items.forEach(item => {
+                if (!item.collected) {
+                    const distance = Math.sqrt(
+                        Math.pow(camera.position.x - item.x, 2) +
+                        Math.pow(camera.position.z - item.z, 2)
+                    );
+
+                    if (distance < interactDistance) {
+                        item.collected = true;
+                        scene.remove(item.mesh);
+                        collectItem(item.type);
+
+                        if (audioInitialized) {
+                            const collectSynth = new Tone.PolySynth().toDestination();
+                            collectSynth.triggerAttackRelease(["C5", "E5"], "8n");
+                        }
+                    }
+                }
+            });
+
+            // Check for level exit
+            const levelSize = levels[gameState.level].size * 4;
+            if (camera.position.x > levelSize - 2 && camera.position.z > levelSize - 2) {
+                nextLevel();
+            }
+        }
+
+        function collectItem(type) {
+            switch (type) {
+                case 'almond_water':
+                    gameState.sanity = Math.min(100, gameState.sanity + 20);
+                    showAchievement('ماء اللوز! +20 عقل');
+                    break;
+                case 'medkit':
+                    gameState.health = Math.min(100, gameState.health + 30);
+                    showAchievement('حقيبة إسعاف! +30 صحة');
+                    break;
+                case 'food':
+                    gameState.health = Math.min(100, gameState.health + 15);
+                    showAchievement('طعام! +15 صحة');
+                    break;
+                case 'flashlight_battery':
+                    showAchievement('بطارية كشاف!');
+                    break;
+            }
+            updateHUD();
+        }
+
+        function selectSlot(slot) {
+            gameState.activeSlot = slot;
+            document.querySelectorAll('.inventory-item').forEach((el, i) => {
+                el.classList.toggle('active', i === slot);
+            });
+        }
+
+        function nextLevel() {
+            if (gameState.level < levels.length - 1) {
+                gameState.level++;
+                generateLevel(gameState.level);
+                showAchievement(`وصلت إلى ${levels[gameState.level].name}!`);
+
+                if (audioInitialized) {
+                    const levelSynth = new Tone.MetalSynth().toDestination();
+                    levelSynth.triggerAttackRelease("C4", "4n");
+                }
+            } else {
+                showAchievement('🎉 أكملت جميع المستويات!');
+                backToMenu();
+            }
+        }
+
+        function updateHUD() {
+            document.getElementById('health-display').textContent = `❤️ ${Math.floor(gameState.health)}`;
+            document.getElementById('sanity-display').textContent = `🧠 ${Math.floor(gameState.sanity)}`;
+
+            if (gameState.health <= 30) {
+                document.getElementById('health-display').style.color = '#e74c3c';
+            } else {
+                document.getElementById('health-display').style.color = '#e0e0e0';
+            }
+        }
+
+        function showAchievement(text) {
+            const achievement = document.getElementById('achievement');
+            document.getElementById('achievement-text').textContent = text;
+            achievement.classList.add('show');
+            setTimeout(() => {
+                achievement.classList.remove('show');
+            }, 3000);
+        }
+
+        function updateEntities(delta) {
+            entities.forEach(entity => {
+                if (!entity.active) return;
+
+                const dx = camera.position.x - entity.x;
+                const dz = camera.position.z - entity.z;
+                const distance = Math.sqrt(dx * dx + dz * dz);
+
+                if (distance < 15) {
+                    // Move towards player
+                    const speed = entity.speed * delta;
+                    entity.x += (dx / distance) * speed;
+                    entity.z += (dz / distance) * speed;
+                    entity.mesh.position.x = entity.x;
+                    entity.mesh.position.z = entity.z;
+
+                    // Rotate to face player
+                    entity.mesh.lookAt(camera.position.x, 1, camera.position.z);
+                }
+
+                // Check collision with player
+                if (distance < 1) {
+                    gameState.health -= 10 * delta;
+                    gameState.sanity -= 5 * delta;
+
+                    if (audioInitialized) {
+                        heartbeatSynth.triggerAttackRelease("C2", "8n");
+                    }
+
+                    document.getElementById('entity-warning').style.display = 'block';
+                    setTimeout(() => {
+                        document.getElementById('entity-warning').style.display = 'none';
+                    }, 1000);
+                }
+
+                // Flashlight repels entities
+                if (gameState.flashlight && distance < 5) {
+                    const angle = Math.atan2(dx, dz);
+                    const cameraAngle = camera.rotation.y;
+                    const angleDiff = Math.abs(angle - cameraAngle);
+
+                    if (angleDiff < Math.PI / 4) {
+                        entity.x -= (dx / distance) * speed * 2;
+                        entity.z -= (dz / distance) * speed * 2;
+                    }
+                }
+            });
+        }
+
+        function updateParticles() {
+            if (particles) {
+                particles.rotation.y += 0.001;
+                const positions = particles.geometry.attributes.position.array;
+                for (let i = 1; i < positions.length; i += 3) {
+                    positions[i] += Math.sin(Date.now() * 0.001 + i) * 0.01;
+                }
+                particles.geometry.attributes.position.needsUpdate = true;
+            }
+        }
+
+        function updateMinimap() {
+            const canvas = document.getElementById('minimap-canvas');
+            const ctx = canvas.getContext('2d');
+            const size = 150;
+            const cellSize = size / gameState.mapData.length;
+
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, size, size);
+
+            // Draw maze
+            for (let x = 0; x < gameState.mapData.length; x++) {
+                for (let z = 0; z < gameState.mapData[0].length; z++) {
+                    if (gameState.mapData[x][z] === 1) {
+                        ctx.fillStyle = '#444';
+                        ctx.fillRect(x * cellSize, z * cellSize, cellSize, cellSize);
+                    }
+                }
+            }
+
+            // Draw player
+            const px = (camera.position.x / 4) * cellSize;
+            const pz = (camera.position.z / 4) * cellSize;
+            ctx.fillStyle = '#ff6b35';
+            ctx.beginPath();
+            ctx.arc(px, pz, 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Draw entities
+            ctx.fillStyle = '#e74c3c';
+            entities.forEach(entity => {
+                const ex = (entity.x / 4) * cellSize;
+                const ez = (entity.z / 4) * cellSize;
+                ctx.beginPath();
+                ctx.arc(ex, ez, 2, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        function checkCollisions(newPosition) {
+            const cellSize = 4;
+            const buffer = 0.5;
+
+            const minX = Math.floor((newPosition.x - buffer) / cellSize);
+            const maxX = Math.floor((newPosition.x + buffer) / cellSize);
+            const minZ = Math.floor((newPosition.z - buffer) / cellSize);
+            const maxZ = Math.floor((newPosition.z + buffer) / cellSize);
+
+            for (let x = minX; x <= maxX; x++) {
+                for (let z = minZ; z <= maxZ; z++) {
+                    if (x >= 0 && x < gameState.mapData.length && z >= 0 && z < gameState.mapData[0].length) {
+                        if (gameState.mapData[x][z] === 1) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (gameState.health <= 0) {
+                document.getElementById('death-screen').style.display = 'flex';
+                return;
+            }
+
+            const delta = clock.getDelta();
+
+            // Movement
+            velocity.x -= velocity.x * 10.0 * delta;
+            velocity.z -= velocity.z * 10.0 * delta;
+
+            direction.z = Number(moveForward) - Number(moveBackward);
+            direction.x = Number(moveRight) - Number(moveLeft);
+            direction.normalize();
+
+            const speed = gameState.isRunning ? 8.0 : 4.0;
+
+            if (moveForward || moveBackward) velocity.z -= direction.z * speed * delta;
+            if (moveLeft || moveRight) velocity.x -= direction.x * speed * delta;
+
+            const newPosition = {
+                x: camera.position.x - velocity.x * delta,
+                y: 1.7,
+                z: camera.position.z - velocity.z * delta
+            };
+
+            if (!checkCollisions(newPosition)) {
+                camera.position.x = newPosition.x;
+                camera.position.z = newPosition.z;
+            }
+
+            // Update flashlight position
+            flashlight.position.copy(camera.position);
+            flashlight.target.position.set(
+                camera.position.x - Math.sin(camera.rotation.y) * Math.cos(camera.rotation.x),
+                camera.position.y + Math.sin(camera.rotation.x),
+                camera.position.z - Math.cos(camera.rotation.y) * Math.cos(camera.rotation.x)
+            );
+            flashlight.target.updateMatrixWorld();
+
+            // Update entities
+            updateEntities(delta);
+
+            // Update particles
+            updateParticles();
+
+            // Update minimap
+            updateMinimap();
+
+            // Decrease sanity over time
+            gameState.sanity -= 0.5 * delta;
+            if (gameState.sanity <= 0) {
+                gameState.health -= 5 * delta;
+            }
+
+            // Update vignette based on sanity
+            const vignette = document.getElementById('vignette');
+            const sanityPercent = gameState.sanity / 100;
+            vignette.style.background = `radial-gradient(circle, transparent ${40 + (1 - sanityPercent) * 40}%, rgba(0,0,0,${0.5 + (1 - sanityPercent) * 0.5}) 100%)`;
+
+            updateHUD();
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        async function initAudio() {
+            if (audioInitialized) return;
+
+            await Tone.start();
+
+            // Ambient sound
+            ambientSynth = new Tone.AMSynth({
+                harmonicity: 2.5,
+                oscillator: { type: "fatsawtooth" },
+                envelope: { attack: 2, decay: 0, sustain: 1, release: 5 },
+                modulation: { type: "square" },
+                modulationEnvelope: { attack: 0.5, decay: 0, sustain: 1, release: 0.5 }
+            }).toDestination();
+            ambientSynth.volume.value = -20;
+
+            // Footsteps
+            footstepSynth = new Tone.MembraneSynth().toDestination();
+            footstepSynth.volume.value = -15;
+
+            // Heartbeat
+            heartbeatSynth = new Tone.MembraneSynth({
+                pitchDecay: 0.05,
+                octaves: 4,
+                oscillator: { type: "sine" }
+            }).toDestination();
+            heartbeatSynth.volume.value = -10;
+
+            // Start ambient
+            ambientSynth.triggerAttack("C2");
+
+            audioInitialized = true;
+        }
+
+        function startGame() {
+            document.getElementById('menu-screen').style.display = 'none';
+            initAudio();
+            renderer.domElement.requestPointerLock();
+        }
+
+        function restartGame() {
+            gameState.health = 100;
+            gameState.sanity = 100;
+            gameState.level = 0;
+            document.getElementById('death-screen').style.display = 'none';
+            generateLevel(0);
+            renderer.domElement.requestPointerLock();
+        }
+
+        function backToMenu() {
+            document.getElementById('death-screen').style.display = 'none';
+            document.getElementById('menu-screen').style.display = 'flex';
+            gameState.health = 100;
+            gameState.sanity = 100;
+            gameState.level = 0;
+        }
+
+        function showLevels() {
+            alert('المستويات المتاحة:
+
+' + levels.map((l, i) => `${i}: ${l.name}`).join('
+'));
+        }
+
+        function showSettings() {
+            alert('الإعدادات:
+
+- WASD: الحركة
+- F: الكشاف
+- E: تفاعل
+- Shift: ركض
+- 1-4: فتحات المخزون');
+        }
+
+        // Initialize
+        init();
+        animate();
+    </script>
+</body>
+</html>
